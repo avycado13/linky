@@ -4,8 +4,8 @@ use sqlx::{FromRow, SqlitePool};
 #[derive(Debug, Clone, FromRow, Serialize)]
 pub struct Link {
     id: i64,
-    url: String,
-    slug: String,
+    pub url: String,
+    pub slug: String,
 }
 
 impl Link {
