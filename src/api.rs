@@ -26,9 +26,10 @@ pub struct CreateLinkRequest {
     slug: String,
 }
 
+#[cfg_attr(feature = "profiling", hotpath::measure)]
 pub async fn health(
     State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
+    _headers: HeaderMap,
 ) -> Result<Json<ApiResponse>, (StatusCode, Json<ApiResponse>)> {
     println!("health checked");
     let mut conn = state.db.acquire().await.map_err(|e| {
@@ -62,6 +63,7 @@ pub async fn health(
     }))
 }
 
+#[cfg_attr(feature = "profiling", hotpath::measure)]
 pub async fn create_link(
     State(state): State<Arc<AppState>>,
     _headers: HeaderMap,
