@@ -15,6 +15,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/health", get(health))
         .route("/links", post(create_link))
 }
+
 #[derive(Serialize)]
 pub struct ApiResponse {
     message: String,

@@ -12,6 +12,7 @@ use crate::db::link::Link;
 
 mod api;
 mod db;
+mod ui;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -45,12 +46,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let connect_options = SqliteConnectOptions::from_str(&database_url)
         .map_err(|e| sqlx::Error::Configuration(Box::new(e)))?
         .create_if_missing(true)
-    .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
-    .synchronous(sqlx::sqlite::SqliteSynchronous::Normal)
-    .busy_timeout(std::time::Duration::from_secs(5))
-    .pragma("cache_size", "-64000") // ~64MB page cache in RAM
-    .pragma("mmap_size", "268435456") // 256MB memory-mapped reads
-    .pragma("temp_store", "memory");
+        .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+        .synchronous(sqlx::sqlite::SqliteSynchronous::Normal)
+        .busy_timeout(std::time::Duration::from_secs(5))
+        .pragma("cache_size", "-64000") // ~64MB page cache in RAM
+        .pragma("mmap_size", "268435456") // 256MB memory-mapped reads
+        .pragma("temp_store", "memory");
 
     let db = SqlitePoolOptions::new()
         .max_connections(10)
@@ -62,6 +63,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(AppState { db });
 
     let app = Router::new()
+        .nest("/ui", ui::router())
         .nest("/api", api::router())
         .route("/health", get(api::health))
         .route("/{slug}", get(handle_slug))

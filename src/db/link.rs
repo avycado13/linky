@@ -3,7 +3,7 @@ use sqlx::{FromRow, SqlitePool};
 
 #[derive(Debug, Clone, FromRow, Serialize)]
 pub struct Link {
-    id: i64,
+    pub id: i64,
     pub url: String,
     pub slug: String,
 }
@@ -21,6 +21,11 @@ impl Link {
     pub async fn get_by_id(pool: &SqlitePool, id: i64) -> Result<Option<Self>, sqlx::Error> {
         sqlx::query_as::<_, Self>("SELECT id, url, slug FROM links WHERE id = ?1")
             .bind(id)
+            .fetch_optional(pool)
+            .await
+    }
+    pub async fn get_all(pool: &SqlitePool) -> Result<Option<Self>, sqlx::Error> {
+        sqlx::query_as::<_, Self>("SELECT id, url, slug FROM links")
             .fetch_optional(pool)
             .await
     }

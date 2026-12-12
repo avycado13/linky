@@ -1,4 +1,4 @@
 # Cargo profiles do not enable features. Use these aliases to build/run with both.
 [alias]
-profiling-build = "build --profile profiling --features profiling"
-profiling-run = "run --profile profiling --features profiling"
+profiling-build = "build --profile profiling --features 'profiling,hotpath-alloc,hotpath-cpu'"
+profiling-run = "run --profile profiling --features 'profiling,hotpath-alloc,hotpath-cpu'"
