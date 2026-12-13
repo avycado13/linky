@@ -1,19 +1,28 @@
-use std::sync::Arc;
+use std::{str::FromStr, sync::Arc};
 
-use crate::{AppState, db::link::Link};
+use crate::{
+    AppState,
+    db::link::Link,
+    extractors::{FormOrJson, HxRequest},
+};
 use axum::{
     Json, Router,
-    extract::State,
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
     routing::{get, post},
 };
+use maud::{Markup, html};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use sqlx::Connection;
 
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/health", get(health))
         .route("/links", post(create_link))
+        .route("/links", get(get_links))
+        .route("/links/{id}", axum::routing::delete(delete_link))
 }
 
 #[derive(Serialize)]
@@ -25,6 +34,20 @@ pub struct ApiResponse {
 pub struct CreateLinkRequest {
     url: String,
     slug: String,
+}
+
+pub enum AppResponse {
+    Html(StatusCode, Markup),
+    Json(StatusCode, serde_json::Value),
+}
+
+impl IntoResponse for AppResponse {
+    fn into_response(self) -> Response {
+        match self {
+            Self::Html(status, markup) => (status, markup).into_response(),
+            Self::Json(status, json) => (status, Json(json)).into_response(),
+        }
+    }
 }
 
 #[cfg_attr(feature = "profiling", hotpath::measure)]
@@ -67,8 +90,8 @@ pub async fn health(
 #[cfg_attr(feature = "profiling", hotpath::measure)]
 pub async fn create_link(
     State(state): State<Arc<AppState>>,
-    _headers: HeaderMap,
-    Json(body): Json<CreateLinkRequest>,
+    HxRequest(is_htmx): HxRequest,
+    FormOrJson(body): FormOrJson<CreateLinkRequest>,
 ) -> Result<(StatusCode, Json<Link>), (StatusCode, Json<ApiResponse>)> {
     let link = Link::create(&state.db, &body.url, &body.slug)
         .await
@@ -81,4 +104,55 @@ pub async fn create_link(
             )
         })?;
     Ok((StatusCode::CREATED, Json(link)))
+}
+
+#[derive(Deserialize)]
+pub struct Pagination {
+    page: Option<usize>,
+    limit: Option<usize>,
+    search: Option<String>,
+}
+
+#[cfg_attr(feature = "profiling", hotpath::measure)]
+async fn get_links(
+    State(state): State<Arc<AppState>>,
+    HxRequest(is_htmx): HxRequest,
+) -> Result<AppResponse, (StatusCode, Json<ApiResponse>)> {
+    let links = Link::list_all(&state.db).await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ApiResponse {
+                message: format!("failed to fetch links: {e}"),
+            }),
+        )
+    })?;
+    if is_htmx {
+        let list_html = html! {
+            @for link in links {
+                (crate::ui::link_row(&link))
+            }
+        };
+        Ok(AppResponse::Html(StatusCode::OK, list_html))
+    } else {
+        Ok(AppResponse::Json(StatusCode::OK, json!(links)))
+    }
+}
+
+#[cfg_attr(feature = "profiling", hotpath::measure)]
+async fn delete_link(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<i64>,
+) -> Result<StatusCode, (StatusCode, Json<ApiResponse>)> {
+    if Link::delete(&state.db, id).await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ApiResponse {
+                message: format!("failed to delete link: {e}"),
+            }),
+        )
+    })? {
+        Ok(StatusCode::OK)
+    } else {
+        Ok(StatusCode::NOT_FOUND)
+    }
 }

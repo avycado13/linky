@@ -6,12 +6,13 @@ pub struct Link {
     pub id: i64,
     pub url: String,
     pub slug: String,
+    pub created_at: String,
 }
 
 impl Link {
     pub async fn create(pool: &SqlitePool, url: &str, slug: &str) -> Result<Self, sqlx::Error> {
         sqlx::query_as::<_, Self>(
-            "INSERT INTO links (url, slug) VALUES (?1, ?2) RETURNING id, url, slug",
+            "INSERT INTO links (url, slug) VALUES (?1, ?2) RETURNING id, url, slug, created_at",
         )
         .bind(url)
         .bind(slug)
@@ -19,20 +20,20 @@ impl Link {
         .await
     }
     pub async fn get_by_id(pool: &SqlitePool, id: i64) -> Result<Option<Self>, sqlx::Error> {
-        sqlx::query_as::<_, Self>("SELECT id, url, slug FROM links WHERE id = ?1")
+        sqlx::query_as::<_, Self>("SELECT id, url, slug, created_at FROM links WHERE id = ?1")
             .bind(id)
             .fetch_optional(pool)
             .await
     }
 
     pub async fn get_by_slug(pool: &SqlitePool, slug: &str) -> Result<Option<Self>, sqlx::Error> {
-        sqlx::query_as::<_, Self>("SELECT id, url, slug FROM links WHERE slug = ?1")
+        sqlx::query_as::<_, Self>("SELECT id, url, slug, created_at FROM links WHERE slug = ?1")
             .bind(slug)
             .fetch_optional(pool)
             .await
     }
     pub async fn list_all(pool: &SqlitePool) -> Result<Vec<Self>, sqlx::Error> {
-        sqlx::query_as::<_, Self>("SELECT id, url, slug FROM links ORDER BY id ASC")
+        sqlx::query_as::<_, Self>("SELECT id, url, slug, created_at FROM links ORDER BY id ASC")
             .fetch_all(pool)
             .await
     }
