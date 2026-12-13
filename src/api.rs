@@ -22,6 +22,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/health", get(health))
         .route("/links", post(create_link))
         .route("/links", get(get_links))
+        .route("/links/search", get(search_links))
         .route("/links/{id}", axum::routing::delete(delete_link))
 }
 
@@ -34,6 +35,13 @@ pub struct ApiResponse {
 pub struct CreateLinkRequest {
     url: String,
     slug: String,
+}
+
+#[derive(Deserialize)]
+pub struct Pagination {
+    page: Option<usize>,
+    limit: Option<usize>,
+    search: Option<String>,
 }
 
 pub enum AppResponse {
@@ -106,13 +114,6 @@ pub async fn create_link(
     Ok((StatusCode::CREATED, Json(link)))
 }
 
-#[derive(Deserialize)]
-pub struct Pagination {
-    page: Option<usize>,
-    limit: Option<usize>,
-    search: Option<String>,
-}
-
 #[cfg_attr(feature = "profiling", hotpath::measure)]
 async fn get_links(
     State(state): State<Arc<AppState>>,
@@ -154,5 +155,32 @@ async fn delete_link(
         Ok(StatusCode::OK)
     } else {
         Ok(StatusCode::NOT_FOUND)
+    }
+}
+
+#[cfg_attr(feature = "profiling", hotpath::measure)]
+async fn search_links(
+    State(state): State<Arc<AppState>>,
+    HxRequest(is_htmx): HxRequest,
+    Query(params): Query<Pagination>,
+) -> Result<AppResponse, (StatusCode, Json<ApiResponse>)> {
+    let search = params.search.as_deref().unwrap_or_default();
+    let links = Link::search(&state.db, search).await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ApiResponse {
+                message: format!("failed to search links: {e}"),
+            }),
+        )
+    })?;
+    if is_htmx {
+        let list_html = html! {
+            @for link in links {
+                (crate::ui::link_row(&link))
+            }
+        };
+        Ok(AppResponse::Html(StatusCode::OK, list_html))
+    } else {
+        Ok(AppResponse::Json(StatusCode::OK, json!(links)))
     }
 }

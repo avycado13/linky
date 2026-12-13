@@ -60,4 +60,27 @@ impl Link {
 
         Ok(result.rows_affected() > 0)
     }
+
+    pub async fn search(pool: &SqlitePool, query: &str) -> Result<Vec<Self>, sqlx::Error> {
+        let fts_query: String = query
+            .split_whitespace()
+            .map(|word| format!("\"{}\"*", word.replace('"', "\"\"")))
+            .collect::<Vec<_>>()
+            .join(" ");
+
+        if fts_query.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        sqlx::query_as::<_, Self>(
+            "SELECT links.*
+         FROM links_fts
+         JOIN links ON links.id = links_fts.rowid
+         WHERE links_fts MATCH ?1
+         ORDER BY rank",
+        )
+        .bind(query)
+        .fetch_all(pool)
+        .await
+    }
 }

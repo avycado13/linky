@@ -37,8 +37,8 @@ async fn index() -> Result<Markup, StatusCode> {
                     input id="link-slug" type="text" name="slug" placeholder="custom-slug" required;
                     button type="submit" { "Add Link" }
                 }
-
-                table border="1" style="margin-top: 1rem; border-collapse: collapse;" {
+                
+                table border="1" style="margin-top: 1rem; border-collapse: collapse;" id="table" {
                     thead {
                         tr {
                             th scope="col" { "ID" }
