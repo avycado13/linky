@@ -24,11 +24,7 @@ impl Link {
             .fetch_optional(pool)
             .await
     }
-    pub async fn get_all(pool: &SqlitePool) -> Result<Option<Self>, sqlx::Error> {
-        sqlx::query_as::<_, Self>("SELECT id, url, slug FROM links")
-            .fetch_optional(pool)
-            .await
-    }
+
     pub async fn get_by_slug(pool: &SqlitePool, slug: &str) -> Result<Option<Self>, sqlx::Error> {
         sqlx::query_as::<_, Self>("SELECT id, url, slug FROM links WHERE slug = ?1")
             .bind(slug)

@@ -5,19 +5,10 @@ use axum::{
     response::{Html, IntoResponse, Redirect, Response},
     routing::get,
 };
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use std::{env, str::FromStr, sync::Arc};
 
-use crate::db::link::Link;
-
-mod api;
-mod db;
-mod ui;
-
-#[derive(Clone)]
-pub struct AppState {
-    db: SqlitePool,
-}
+use linky::{AppState, api, db::link::Link, ui};
 
 #[cfg_attr(feature = "profiling", hotpath::measure)]
 async fn handle_slug(Path(slug): Path<String>, State(state): State<Arc<AppState>>) -> Response {
@@ -58,7 +49,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .connect_with(connect_options)
         .await
         .expect("failed to connect to SQLite");
-    sqlx::migrate!();
+    sqlx::migrate!().run(&db).await?;
 
     let state = Arc::new(AppState { db });
 

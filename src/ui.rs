@@ -21,7 +21,7 @@ async fn index(State(state): State<Arc<AppState>>) -> Result<Markup, AppError> {
             head {
                 meta charset="utf-8";
                 title { "Links" }
-                script src="https://unpkg.com/htmx.org@2.0.8/dist/htmx.min.js" {}
+                script src="https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.min.js" integrity="sha384-6NzMyCdh08UZ4b4M17SJJKQLdDijx4z2IqqKLKD0Q/PzCFQLpFuk3konY0WgqbTy" crossorigin="anonymous" {}
             }
             body {
                 h1 { "Short Links" }
