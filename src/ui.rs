@@ -37,7 +37,21 @@ async fn index() -> Result<Markup, StatusCode> {
                     input id="link-slug" type="text" name="slug" placeholder="custom-slug" required;
                     button type="submit" { "Add Link" }
                 }
-                
+                search {
+                    form action="/api/links/search" method="get"
+                        hx-get="/api/links/search"
+                        hx-trigger="input changed delay:300ms from:#link-search,
+                submit"
+                        hx-target="#links-body"
+                        hx-swap="innerHTML"
+                    {
+                        label for="link-search" { "Search links" }
+                        input id="link-search" type="search" name="search"
+                            placeholder="URL or slug"
+                            autocapitalize="none" spellcheck="false";
+                        button type="submit" { "Search" }
+                    }
+                }
                 table border="1" style="margin-top: 1rem; border-collapse: collapse;" id="table" {
                     thead {
                         tr {

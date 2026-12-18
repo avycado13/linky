@@ -100,7 +100,7 @@ pub async fn create_link(
     State(state): State<Arc<AppState>>,
     HxRequest(is_htmx): HxRequest,
     FormOrJson(body): FormOrJson<CreateLinkRequest>,
-) -> Result<(StatusCode, Json<Link>), (StatusCode, Json<ApiResponse>)> {
+) -> Result<AppResponse, (StatusCode, Json<ApiResponse>)> {
     let link = Link::create(&state.db, &body.url, &body.slug)
         .await
         .map_err(|e| {
@@ -111,7 +111,14 @@ pub async fn create_link(
                 }),
             )
         })?;
-    Ok((StatusCode::CREATED, Json(link)))
+    if is_htmx == true {
+        let link_html = html! {
+                (crate::ui::link_row(&link))
+        };
+        Ok(AppResponse::Html(StatusCode::CREATED, link_html))
+    } else {
+        Ok(AppResponse::Json(StatusCode::CREATED, json!(link)))
+    }
 }
 
 #[cfg_attr(feature = "profiling", hotpath::measure)]
@@ -165,14 +172,26 @@ async fn search_links(
     Query(params): Query<Pagination>,
 ) -> Result<AppResponse, (StatusCode, Json<ApiResponse>)> {
     let search = params.search.as_deref().unwrap_or_default();
-    let links = Link::search(&state.db, search).await.map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ApiResponse {
-                message: format!("failed to search links: {e}"),
-            }),
-        )
-    })?;
+    let links: Vec<Link>;
+    if search.is_empty() {
+        links = Link::list_all(&state.db).await.map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ApiResponse {
+                    message: format!("failed to search links: {e}"),
+                }),
+            )
+        })?;
+    } else {
+        links = Link::search(&state.db, search).await.map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ApiResponse {
+                    message: format!("failed to search links: {e}"),
+                }),
+            )
+        })?;
+    }
     if is_htmx {
         let list_html = html! {
             @for link in links {

@@ -79,7 +79,7 @@ impl Link {
          WHERE links_fts MATCH ?1
          ORDER BY rank",
         )
-        .bind(query)
+        .bind(fts_query)
         .fetch_all(pool)
         .await
     }
