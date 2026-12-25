@@ -27,11 +27,13 @@ async fn seed_dev_data(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     ];
 
     for (url, slug) in links {
-        sqlx::query("INSERT OR IGNORE INTO links (url, slug) VALUES (?1, ?2)")
-            .bind(url)
-            .bind(slug)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query!(
+            "INSERT OR IGNORE INTO links (url, slug) VALUES (?1, ?2)",
+            url,
+            slug
+        )
+        .execute(&mut *tx)
+        .await?;
     }
 
     tx.commit().await?;

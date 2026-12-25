@@ -275,11 +275,8 @@ mod tests {
     #[tokio::test]
     async fn form_slug_validation() {
         let db = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        sqlx::query("CREATE TABLE links (id INTEGER PRIMARY KEY, url TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
-            .execute(&db)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO links (url, slug) VALUES ('https://example.com', 'taken')")
+        sqlx::migrate!().run(&db).await;
+        sqlx::query!("INSERT INTO links (url, slug) VALUES ('https://example.com', 'taken')")
             .execute(&db)
             .await
             .unwrap();

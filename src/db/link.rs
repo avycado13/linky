@@ -11,31 +11,49 @@ pub struct Link {
 
 impl Link {
     pub async fn create(pool: &SqlitePool, url: &str, slug: &str) -> Result<Self, sqlx::Error> {
-        sqlx::query_as::<_, Self>(
-            "INSERT INTO links (url, slug) VALUES (?1, ?2) RETURNING id, url, slug, created_at",
+        sqlx::query_as!(
+            Self,
+            "INSERT INTO links (url, slug)
+             VALUES (?, ?)
+             RETURNING id, url, slug, created_at",
+            url,
+            slug
         )
-        .bind(url)
-        .bind(slug)
         .fetch_one(pool)
         .await
     }
     pub async fn get_by_id(pool: &SqlitePool, id: i64) -> Result<Option<Self>, sqlx::Error> {
-        sqlx::query_as::<_, Self>("SELECT id, url, slug, created_at FROM links WHERE id = ?1")
-            .bind(id)
-            .fetch_optional(pool)
-            .await
+        sqlx::query_as!(
+            Self,
+            "SELECT id, url, slug, created_at
+             FROM links
+             WHERE id = ?1",
+            id
+        )
+        .fetch_optional(pool)
+        .await
     }
 
     pub async fn get_by_slug(pool: &SqlitePool, slug: &str) -> Result<Option<Self>, sqlx::Error> {
-        sqlx::query_as::<_, Self>("SELECT id, url, slug, created_at FROM links WHERE slug = ?1")
-            .bind(slug)
-            .fetch_optional(pool)
-            .await
+        sqlx::query_as!(
+            Link,
+            "SELECT id, url, slug, created_at
+             FROM links
+             WHERE slug = ?",
+            slug
+        )
+        .fetch_optional(pool)
+        .await
     }
     pub async fn list_all(pool: &SqlitePool) -> Result<Vec<Self>, sqlx::Error> {
-        sqlx::query_as::<_, Self>("SELECT id, url, slug, created_at FROM links ORDER BY id ASC")
-            .fetch_all(pool)
-            .await
+        sqlx::query_as!(
+            Self,
+            "SELECT id, url, slug, created_at
+             FROM links
+             ORDER BY id ASC"
+        )
+        .fetch_all(pool)
+        .await
     }
     pub async fn update(
         pool: &SqlitePool,
@@ -43,18 +61,21 @@ impl Link {
         url: &str,
         slug: &str,
     ) -> Result<Option<Self>, sqlx::Error> {
-        sqlx::query_as::<_, Self>(
-            "UPDATE links SET url = ?1, slug = ?2 WHERE id = ?3 RETURNING id, url, slug",
+        sqlx::query_as!(
+            Self,
+            "UPDATE links
+             SET url = ?1, slug = ?2
+             WHERE id = ?3
+             RETURNING id, url, slug, created_at",
+            url,
+            slug,
+            id
         )
-        .bind(url)
-        .bind(slug)
-        .bind(id)
         .fetch_optional(pool)
         .await
     }
     pub async fn delete(pool: &SqlitePool, id: i64) -> Result<bool, sqlx::Error> {
-        let result = sqlx::query("DELETE FROM links WHERE id = ?1")
-            .bind(id)
+        let result = sqlx::query!("DELETE FROM links WHERE id = ?", id)
             .execute(pool)
             .await?;
 
@@ -72,14 +93,16 @@ impl Link {
             return Ok(Vec::new());
         }
 
-        sqlx::query_as::<_, Self>(
-            "SELECT links.*
-         FROM links_fts
-         JOIN links ON links.id = links_fts.rowid
-         WHERE links_fts MATCH ?1
-         ORDER BY rank",
+        sqlx::query_as!(
+            Self,
+            "
+             SELECT links.id, links.url, links.slug, links.created_at
+             FROM links_fts
+             JOIN links ON links.id = links_fts.rowid
+             WHERE links_fts MATCH ?1
+             ORDER BY rank",
+            fts_query
         )
-        .bind(fts_query)
         .fetch_all(pool)
         .await
     }
