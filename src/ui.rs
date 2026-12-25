@@ -2,13 +2,10 @@ use std::sync::Arc;
 
 use axum::{
     Router,
-    extract::{Form, Path, State},
     http::StatusCode,
-    response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::get,
 };
 use maud::{DOCTYPE, Markup, html};
-use serde::Deserialize;
 
 use crate::{AppState, db::link::Link};
 

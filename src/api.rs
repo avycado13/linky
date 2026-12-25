@@ -4,6 +4,7 @@ use crate::{
     AppState,
     db::link::Link,
     extractors::{FormOrJson, HxRequest},
+    validators::{sanitize_url, validate_slug},
 };
 use axum::{
     Json, Router,
@@ -13,6 +14,7 @@ use axum::{
     routing::{get, post},
 };
 use maud::{Markup, html};
+use philiprehberger_slug::slugify;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::Connection;
@@ -101,16 +103,31 @@ pub async fn create_link(
     HxRequest(is_htmx): HxRequest,
     FormOrJson(body): FormOrJson<CreateLinkRequest>,
 ) -> Result<AppResponse, (StatusCode, Json<ApiResponse>)> {
-    let link = Link::create(&state.db, &body.url, &body.slug)
-        .await
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ApiResponse {
-                    message: format!("failed to create link: {e}"),
-                }),
-            )
-        })?;
+    let slug = slugify(&body.slug);
+    validate_slug(&slug).map_err(|e| {
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(ApiResponse {
+                message: format!("failed to create link: {e}"),
+            }),
+        )
+    })?;
+    let url = sanitize_url(&body.url).map_err(|e| {
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(ApiResponse {
+                message: format!("failed to create link: {e}"),
+            }),
+        )
+    })?;
+    let link = Link::create(&state.db, &url, &slug).await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ApiResponse {
+                message: format!("failed to create link: {e}"),
+            }),
+        )
+    })?;
     if is_htmx == true {
         let link_html = html! {
                 (crate::ui::link_row(&link))

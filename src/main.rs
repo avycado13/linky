@@ -54,6 +54,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(AppState { db });
 
     let app = Router::new()
+        .merge(ui::router())
         .nest("/ui", ui::router())
         .nest("/api", api::router())
         .route("/health", get(api::health))

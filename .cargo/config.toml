@@ -2,3 +2,5 @@
 [alias]
 profiling-build = "build --profile profiling --features profiling"
 profiling-run = "run --profile profiling --features profiling"
+prof-build = "build --profile profiling --features profiling"
+prof-run = "run --profile profiling --features profiling"
