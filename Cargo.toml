@@ -1,5 +1,6 @@
 [package]
 name = "linky"
+repository = "https://github.com/avycado13/linky"
 version = "0.1.0"
 edition = "2024"
 default-run = "linky"
@@ -21,6 +22,11 @@ url = "2.5.9"
 inherits = "release"
 debug = true
 strip = false
+
+# The profile that 'dist' will build with
+[profile.dist]
+inherits = "release"
+lto = "thin"
 
 [features]
 default = []
