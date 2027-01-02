@@ -1,7 +1,7 @@
 use serde::Serialize;
 use sqlx::{FromRow, SqlitePool};
 
-#[derive(Debug, Clone, FromRow, Serialize)]
+#[derive(Debug, Clone, FromRow, Serialize, PartialEq)]
 pub struct Link {
     pub id: i64,
     pub url: String,

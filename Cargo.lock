@@ -813,6 +813,7 @@ dependencies = [
  "serde_json",
  "sqlx",
  "tokio",
+ "tower",
  "tracing-subscriber",
  "url",
 ]

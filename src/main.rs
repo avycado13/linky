@@ -5,10 +5,13 @@ use axum::{
     response::{Html, IntoResponse, Redirect, Response},
     routing::get,
 };
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use std::{env, str::FromStr, sync::Arc};
+use std::{env, sync::Arc};
 
-use linky::{AppState, api, db::link::Link, ui};
+use linky::{
+    AppState, api,
+    db::{create_db, link::Link},
+    ui,
+};
 
 #[cfg_attr(feature = "profiling", hotpath::measure)]
 async fn handle_slug(Path(slug): Path<String>, State(state): State<Arc<AppState>>) -> Response {
@@ -34,22 +37,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let database_url = env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite:app.db".to_string());
-    let connect_options = SqliteConnectOptions::from_str(&database_url)
-        .map_err(|e| sqlx::Error::Configuration(Box::new(e)))?
-        .create_if_missing(true)
-        .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
-        .synchronous(sqlx::sqlite::SqliteSynchronous::Normal)
-        .busy_timeout(std::time::Duration::from_secs(5))
-        .pragma("cache_size", "-64000") // ~64MB page cache in RAM
-        .pragma("mmap_size", "268435456") // 256MB memory-mapped reads
-        .pragma("temp_store", "memory");
-
-    let db = SqlitePoolOptions::new()
-        .max_connections(10)
-        .connect_with(connect_options)
-        .await
-        .expect("failed to connect to SQLite");
-    sqlx::migrate!().run(&db).await?;
+    let db = create_db(&database_url).await?;
 
     let state = Arc::new(AppState { db });
 

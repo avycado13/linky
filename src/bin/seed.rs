@@ -1,3 +1,4 @@
+use linky::db::seed_dev_data;
 use sqlx::{SqlitePool, sqlite::SqliteConnectOptions};
 use std::{env, str::FromStr};
 
@@ -14,28 +15,5 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     seed_dev_data(&pool).await?;
     println!("Local dev database seeded.");
-    Ok(())
-}
-
-async fn seed_dev_data(pool: &SqlitePool) -> Result<(), sqlx::Error> {
-    let mut tx = pool.begin().await?;
-
-    let links = [
-        ("https://rust-lang.org", "rust"),
-        ("https://docs.rs", "docs"),
-        ("https://github.com", "github"),
-    ];
-
-    for (url, slug) in links {
-        sqlx::query!(
-            "INSERT OR IGNORE INTO links (url, slug) VALUES (?1, ?2)",
-            url,
-            slug
-        )
-        .execute(&mut *tx)
-        .await?;
-    }
-
-    tx.commit().await?;
     Ok(())
 }
