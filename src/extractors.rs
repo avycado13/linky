@@ -8,6 +8,7 @@ use axum::{
 };
 use serde::de::DeserializeOwned;
 
+#[derive(Debug, PartialEq, Eq)]
 pub struct FormOrJson<T>(pub T);
 
 impl<S, T> FromRequest<S> for FormOrJson<T>
@@ -58,5 +59,165 @@ where
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
         let is_htmx = parts.headers.get("HX-Request").is_some_and(|v| v == "true");
         Ok(Self(is_htmx))
+    }
+}
+
+#[cfg(test)] // these tests are made by chatgpt
+mod tests {
+    use super::*;
+    use axum::{
+        body::Body,
+        http::{Request, header::CONTENT_TYPE},
+    };
+    use serde::Deserialize;
+
+    #[derive(Debug, Deserialize, PartialEq)]
+    struct TestPayload {
+        link: String,
+        slug: String,
+    }
+
+    async fn extract_form_or_json(
+        request: Request<Body>,
+    ) -> Result<FormOrJson<TestPayload>, Response> {
+        FormOrJson::<TestPayload>::from_request(request, &()).await
+    }
+
+    #[tokio::test]
+    async fn accepts_json() {
+        let request = Request::builder()
+            .header(CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                r#"{"link":"https://example.com","slug":"example"}"#,
+            ))
+            .unwrap();
+
+        let FormOrJson(payload) = extract_form_or_json(request).await.unwrap();
+
+        assert_eq!(
+            payload,
+            TestPayload {
+                link: "https://example.com".into(),
+                slug: "example".into(),
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn accepts_url_encoded_form() {
+        let request = Request::builder()
+            .method("POST")
+            .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(Body::from("link=https%3A%2F%2Fexample.com&slug=example"))
+            .unwrap();
+
+        let FormOrJson(payload) = extract_form_or_json(request).await.unwrap();
+
+        assert_eq!(
+            payload,
+            TestPayload {
+                link: "https://example.com".into(),
+                slug: "example".into(),
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn accepts_json_with_charset() {
+        let request = Request::builder()
+            .header(CONTENT_TYPE, "application/json; charset=utf-8")
+            .body(Body::from(
+                r#"{"link":"https://example.com","slug":"example"}"#,
+            ))
+            .unwrap();
+
+        assert!(extract_form_or_json(request).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn rejects_unsupported_content_type() {
+        let request = Request::builder()
+            .header(CONTENT_TYPE, "text/plain")
+            .body(Body::empty())
+            .unwrap();
+
+        let response = extract_form_or_json(request).await.unwrap_err();
+
+        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    }
+
+    #[tokio::test]
+    async fn rejects_missing_content_type() {
+        let request = Request::builder()
+            .body(Body::from(
+                r#"{"link":"https://example.com","slug":"example"}"#,
+            ))
+            .unwrap();
+
+        let response = extract_form_or_json(request).await.unwrap_err();
+
+        assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    }
+
+    #[tokio::test]
+    async fn rejects_invalid_json() {
+        let request = Request::builder()
+            .header(CONTENT_TYPE, "application/json")
+            .body(Body::from(r#"{"link":123,"slug":"example"}"#))
+            .unwrap();
+
+        assert!(extract_form_or_json(request).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn rejects_invalid_form() {
+        let request = Request::builder()
+            .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(Body::from("link=https%3A%2F%2Fexample.com"))
+            .unwrap();
+
+        assert!(extract_form_or_json(request).await.is_err());
+    }
+
+    async fn extract_hx_request(value: Option<&str>) -> HxRequest {
+        let mut request = Request::new(Body::empty());
+
+        if let Some(value) = value {
+            request
+                .headers_mut()
+                .insert("HX-Request", value.parse().unwrap());
+        }
+
+        let (mut parts, _) = request.into_parts();
+
+        HxRequest::from_request_parts(&mut parts, &())
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn detects_htmx_request() {
+        let HxRequest(is_htmx) = extract_hx_request(Some("true")).await;
+        assert!(is_htmx);
+    }
+
+    #[tokio::test]
+    async fn rejects_non_htmx_request() {
+        let HxRequest(is_htmx) = extract_hx_request(Some("false")).await;
+
+        assert!(!is_htmx);
+    }
+
+    #[tokio::test]
+    async fn defaults_to_non_htmx_without_header() {
+        let HxRequest(is_htmx) = extract_hx_request(None).await;
+
+        assert!(!is_htmx);
+    }
+
+    #[tokio::test]
+    async fn rejects_non_exact_htmx_header_value() {
+        let HxRequest(is_htmx) = extract_hx_request(Some("True")).await;
+        assert!(!is_htmx);
     }
 }
